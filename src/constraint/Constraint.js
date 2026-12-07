@@ -307,36 +307,46 @@ var Common = require('../core/Common');
 
     /**
      * Returns the world-space position of `constraint.pointA`, accounting for `constraint.bodyA`.
+     * `constraint.pointA` is an offset from the body centre in the body's local frame, so it is
+     * rotated by `bodyA.angle` before being translated by `bodyA.position`. When there is no
+     * body, `pointA` is already a world-space position.
      * @method pointAWorld
      * @param {constraint} constraint
      * @returns {vector} the world-space position
      */
     Constraint.pointAWorld = function(constraint) {
-        return {
-            x: (constraint.bodyA ? constraint.bodyA.position.x : 0) 
-                + (constraint.pointA ? constraint.pointA.x : 0),
-            y: (constraint.bodyA ? constraint.bodyA.position.y : 0) 
-                + (constraint.pointA ? constraint.pointA.y : 0)
-        };
+        var bodyA = constraint.bodyA,
+            pointA = constraint.pointA || { x: 0, y: 0 };
+
+        if (bodyA) {
+            return Vector.add(bodyA.position, Vector.rotate(pointA, bodyA.angle));
+        }
+
+        return { x: pointA.x, y: pointA.y };
     };
 
     /**
      * Returns the world-space position of `constraint.pointB`, accounting for `constraint.bodyB`.
+     * `constraint.pointB` is an offset from the body centre in the body's local frame, so it is
+     * rotated by `bodyB.angle` before being translated by `bodyB.position`. When there is no
+     * body, `pointB` is already a world-space position.
      * @method pointBWorld
      * @param {constraint} constraint
      * @returns {vector} the world-space position
      */
     Constraint.pointBWorld = function(constraint) {
-        return {
-            x: (constraint.bodyB ? constraint.bodyB.position.x : 0) 
-                + (constraint.pointB ? constraint.pointB.x : 0),
-            y: (constraint.bodyB ? constraint.bodyB.position.y : 0) 
-                + (constraint.pointB ? constraint.pointB.y : 0)
-        };
+        var bodyB = constraint.bodyB,
+            pointB = constraint.pointB || { x: 0, y: 0 };
+
+        if (bodyB) {
+            return Vector.add(bodyB.position, Vector.rotate(pointB, bodyB.angle));
+        }
+
+        return { x: pointB.x, y: pointB.y };
     };
 
     /**
-     * Returns the current length of the constraint. 
+     * Returns the current length of the constraint.
      * This is the distance between both of the constraint's end points.
      * See `constraint.length` for the target rest length.
      * @method currentLength
@@ -344,22 +354,10 @@ var Common = require('../core/Common');
      * @returns {number} the current length
      */
     Constraint.currentLength = function(constraint) {
-        var pointAX = (constraint.bodyA ? constraint.bodyA.position.x : 0) 
-            + (constraint.pointA ? constraint.pointA.x : 0);
-
-        var pointAY = (constraint.bodyA ? constraint.bodyA.position.y : 0) 
-            + (constraint.pointA ? constraint.pointA.y : 0);
-
-        var pointBX = (constraint.bodyB ? constraint.bodyB.position.x : 0) 
-            + (constraint.pointB ? constraint.pointB.x : 0);
-            
-        var pointBY = (constraint.bodyB ? constraint.bodyB.position.y : 0) 
-            + (constraint.pointB ? constraint.pointB.y : 0);
-
-        var deltaX = pointAX - pointBX;
-        var deltaY = pointAY - pointBY;
-
-        return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+        return Vector.magnitude(Vector.sub(
+            Constraint.pointAWorld(constraint),
+            Constraint.pointBWorld(constraint)
+        ));
     };
 
     /*

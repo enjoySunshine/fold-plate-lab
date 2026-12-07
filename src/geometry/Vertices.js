@@ -218,6 +218,13 @@ var Common = require('../core/Common');
 
     /**
      * Returns `true` if the `point` is inside the set of `vertices`.
+     *
+     * Uses a ray-casting (even-odd) test against each polygon edge, so it is
+     * correct for both convex and concave polygons (for example an L-shaped
+     * plate with a missing corner cut-out). The previous half-plane test only
+     * described the convex hull and could reject points in a concave arm.
+     * Points lying exactly on a polygon edge are treated as contained, which
+     * keeps the boundary-inclusive behaviour used by collision support checks.
      * @method contains
      * @param {vertices} vertices
      * @param {vector} point
@@ -227,21 +234,38 @@ var Common = require('../core/Common');
         var pointX = point.x,
             pointY = point.y,
             verticesLength = vertices.length,
-            vertex = vertices[verticesLength - 1],
-            nextVertex;
+            inside = false,
+            i,
+            j,
+            xi, yi, xj, yj,
+            edgeCross,
+            onEdge;
 
-        for (var i = 0; i < verticesLength; i++) {
-            nextVertex = vertices[i];
+        for (i = 0, j = verticesLength - 1; i < verticesLength; j = i++) {
+            xi = vertices[i].x;
+            yi = vertices[i].y;
+            xj = vertices[j].x;
+            yj = vertices[j].y;
 
-            if ((pointX - vertex.x) * (nextVertex.y - vertex.y) 
-                + (pointY - vertex.y) * (vertex.x - nextVertex.x) > 0) {
-                return false;
+            // a point on an edge (including either endpoint) counts as inside
+            edgeCross = (pointX - xj) * (yi - yj) - (pointY - yj) * (xi - xj);
+            onEdge = edgeCross === 0
+                && pointX >= Math.min(xi, xj)
+                && pointX <= Math.max(xi, xj)
+                && pointY >= Math.min(yi, yj)
+                && pointY <= Math.max(yi, yj);
+
+            if (onEdge)
+                return true;
+
+            // cast a ray from the point towards +x and toggle on each crossing
+            if (((yi > pointY) !== (yj > pointY))
+                && (pointX < (xj - xi) * (pointY - yi) / (yj - yi) + xi)) {
+                inside = !inside;
             }
-
-            vertex = nextVertex;
         }
 
-        return true;
+        return inside;
     };
 
     /**
